@@ -1,14 +1,16 @@
 using UnityEngine;
+using UnityEngine.Events;
 
 public class Interactable : MonoBehaviour
 {
-    [TextArea]
-    public string prompt = "Interact";
+    [TextArea] public string prompt = "Interact";
 
-    // What happens when the player interacts
+    // different behaviors for different objects; only destroy for now
+    public UnityEvent onInteract;
+
     public void Interact()
     {
-        // Example: destroy this object
-        Destroy(gameObject);
+        onInteract?.Invoke();
+        //gameObject.SetActive(false);
     }
 }

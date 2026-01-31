@@ -11,11 +11,11 @@ public class FPSController : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 5.5f;
     [SerializeField] private float jumpHeight = 1.2f;
-    [SerializeField] private float gravity = -20f; // stronger than -9.81 feels better in games
+    [SerializeField] private float gravity = -20f; 
 
     [Header("Look")]
-    [SerializeField] private float mouseSensitivity = 0.04f; // tuned for <Mouse>/delta
-    [SerializeField] private float gamepadLookSensitivity = 120f; // deg/sec
+    [SerializeField] private float mouseSensitivity = 0.04f; 
+    [SerializeField] private float gamepadLookSensitivity = 120f;
     [SerializeField] private float pitchMin = -85f;
     [SerializeField] private float pitchMax = 85f;
 
@@ -30,15 +30,29 @@ public class FPSController : MonoBehaviour
 
     [Header("Interaction")]
     [SerializeField] private float interactRange = 2.5f;
-    [SerializeField] private LayerMask interactMask = ~0; // everything by default
+    [SerializeField] private LayerMask interactMask = ~0;
     [SerializeField] private TextMeshProUGUI interactPromptText;
-    [SerializeField] private GameObject interactPromptRoot; // the prompt object to show/hide
+    [SerializeField] private GameObject interactPromptRoot; 
+
+    private bool forceLooking;
+    private float forceLookTime;
+    private float forceLookDuration;
+    private Vector3 forceLookTarget;
 
     private Interactable currentInteractable;
     private bool interactPressed;
 
+    public void ForceLookAt(Vector3 worldPoint, float duration)
+    {
+        forceLooking = true;
+        forceLookTime = 0f;
+        forceLookDuration = Mathf.Max(0.01f, duration);
+        forceLookTarget = worldPoint;
+    }
+
     private void Awake()
     {
+       
         controller = GetComponent<CharacterController>();
 
         if (cameraTransform == null)
@@ -58,7 +72,11 @@ public class FPSController : MonoBehaviour
 
     private void Update()
     {
-        HandleLook();
+        if (forceLooking)
+            HandleForcedLook();
+        else
+            HandleLook();
+
         HandleMove();
         HandleCursorToggle();
         HandleInteraction();
@@ -66,7 +84,6 @@ public class FPSController : MonoBehaviour
 
     private void HandleLook()
     {
-        // Mouse delta is already "per frame-ish"; gamepad usually needs dt scaling
         bool usingGamepad = Gamepad.current != null && Gamepad.current.wasUpdatedThisFrame;
 
         float yawDelta;
@@ -83,10 +100,8 @@ public class FPSController : MonoBehaviour
             pitchDelta = lookInput.y * mouseSensitivity;
         }
 
-        // Yaw: rotate body left/right
         transform.Rotate(Vector3.up * yawDelta);
 
-        // Pitch: rotate camera up/down
         pitch -= pitchDelta;
         pitch = Mathf.Clamp(pitch, pitchMin, pitchMax);
         if (cameraTransform != null)
@@ -95,52 +110,46 @@ public class FPSController : MonoBehaviour
 
     private void HandleMove()
     {
+        // not critical for now but could be useful later
         bool grounded = controller.isGrounded;
 
-        // Keep a small downward force so we "stick" to ground
+        // fight floating
         if (grounded && verticalVelocity < 0f)
             verticalVelocity = -2f;
 
-        // Jump
         if (grounded && jumpPressed)
         {
-            // v = sqrt(2 * jumpHeight * -gravity)
             verticalVelocity = Mathf.Sqrt(2f * jumpHeight * -gravity);
             jumpPressed = false;
         }
 
-        // Gravity
         verticalVelocity += gravity * Time.deltaTime;
 
-        // Horizontal movement in local space
         Vector3 move = (transform.right * moveInput.x + transform.forward * moveInput.y) * moveSpeed;
 
-        // Final velocity
         Vector3 velocity = move + Vector3.up * verticalVelocity;
 
         controller.Move(velocity * Time.deltaTime);
 
-        // If jump was pressed in air, consume it (simple version)
         jumpPressed = false;
     }
 
     private void HandleInteraction()
     {
+         // todo: pick up and put down
         currentInteractable = null;
 
-        // Camera is the “eyes”
-        if (cameraTransform == null)
-            return;
+        // unnecessary check, it's always not null
+        //if (cameraTransform == null)
+        //    return;
 
         Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
 
         if (Physics.Raycast(ray, out RaycastHit hit, interactRange, interactMask, QueryTriggerInteraction.Ignore))
         {
-            // Look for Interactable on the hit object or its parents
             currentInteractable = hit.collider.GetComponentInParent<Interactable>();
         }
 
-        // UI prompt
         bool shouldShow = currentInteractable != null;
 
         if (interactPromptRoot != null)
@@ -149,7 +158,6 @@ public class FPSController : MonoBehaviour
         if (shouldShow && interactPromptText != null)
             interactPromptText.text = $"{currentInteractable.prompt} [E]";
 
-        // Interact
         if (shouldShow && interactPressed)
         {
             currentInteractable.Interact();
@@ -168,8 +176,6 @@ public class FPSController : MonoBehaviour
         }
     }
 
-    // PlayerInput (Send Messages) will call these:
-
     private void OnMove(InputValue value)
     {
         moveInput = value.Get<Vector2>();
@@ -185,8 +191,44 @@ public class FPSController : MonoBehaviour
         if (value.isPressed) jumpPressed = true;
     }
 
-    private void OnInteract(UnityEngine.InputSystem.InputValue value)
+    private void OnInteract(InputValue value)
     {
-        if (value.isPressed) interactPressed = true;
+        if (value.isPressed) 
+        {
+            // press or hold?
+            interactPressed = true;
+            Debug.Log("Interact pressed!");
+        }
+    }
+
+    private void HandleForcedLook()
+    {
+        forceLookTime += Time.deltaTime;
+        float t = Mathf.Clamp01(forceLookTime / forceLookDuration);
+
+        // Smooth step-ish easing
+        float eased = t * t * (3f - 2f * t);
+
+        Vector3 toTarget = (forceLookTarget - cameraTransform.position).normalized;
+
+        // Desired yaw (rotate player body)
+        Vector3 flatDir = new Vector3(toTarget.x, 0f, toTarget.z);
+        if (flatDir.sqrMagnitude > 0.0001f)
+        {
+            Quaternion desiredYaw = Quaternion.LookRotation(flatDir, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, desiredYaw, eased);
+        }
+
+        // Desired pitch (rotate camera local)
+        // Compute pitch from direction in player space
+        Vector3 localDir = transform.InverseTransformDirection(toTarget);
+        float desiredPitch = -Mathf.Atan2(localDir.y, new Vector2(localDir.x, localDir.z).magnitude) * Mathf.Rad2Deg;
+        desiredPitch = Mathf.Clamp(desiredPitch, pitchMin, pitchMax);
+
+        pitch = Mathf.Lerp(pitch, desiredPitch, eased);
+        cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+        if (t >= 1f)
+            forceLooking = false;
     }
 }
