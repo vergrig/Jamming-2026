@@ -55,14 +55,22 @@ public class RoomManager : MonoBehaviour
     [SerializeField] private MusicManager musicManager;
     [SerializeField] private AudioClip musicSequence;
     [SerializeField] private float fadeInSeconds = 1f;
+
+    [Header("Calendar SFX")]
+    [SerializeField] private AudioSource calendarDingSource;
+    [SerializeField] private AudioClip calendarDingClip;
+    [SerializeField, Range(0f, 1f)] private float calendarDingVolume = 1f;
+
+    [Header("Nagging Lights")]
+    [SerializeField] private NaggingLightsManager naggingManager;
     
 
     private bool tasksSolved;
     private bool dialogueFinished;
+    private bool alreadyClicked = false;
 
     private void Awake()
     {
-        // Cache wrong objects for counting (include inactive so authoring is flexible)
         CacheWrongObjects();
 
         if (dayNumber == 1) {
@@ -89,10 +97,10 @@ public class RoomManager : MonoBehaviour
 
     public void BeginRoomIntro()
     {
-        // Show Day title card
+        // show day title card + start dialogue
+        SubscribeDialogue();
         dayTitleUI?.ShowDay(dayNumber);
 
-        // Start dialogue
         if (dialogueManager != null)
         {
             dialogueManager.OnDialogueFinished -= HandleDialogueFinished;
@@ -149,13 +157,17 @@ public class RoomManager : MonoBehaviour
         }
     }
 
-    // Call this when you want the room to "pop in"
     public void Reveal()
     {
         SetRevealed(true, openWall: true);
 
         tasksSolved = false;
         dialogueFinished = false;
+
+        if (naggingManager != null) 
+        {
+            naggingManager.SetActiveRoom(this);
+        }
 
         /*if (dialogueManager != null)
         {   
@@ -186,7 +198,7 @@ public class RoomManager : MonoBehaviour
         if (roomRoot != null)
             roomRoot.SetActive(reveal);
 
-        // Only disable the connecting wall when we reveal this room
+        // disable the connecting wall when we reveal this room
         if (openWall && wallFromPrevious != null)
             wallFromPrevious.SetActive(false);
     }
@@ -198,18 +210,26 @@ public class RoomManager : MonoBehaviour
 
         if (calendarInteractable != null)
             calendarInteractable.enabled = true;
+
+        if (calendarDingSource != null && calendarDingClip != null && !alreadyClicked)
+            calendarDingSource.PlayOneShot(calendarDingClip, calendarDingVolume);
+
+        if (naggingManager != null)
+            naggingManager.ClearActiveRoom();
     }
 
     public void OnCalendarClicked()
     {
-        // Later you'll gate this with narration finished too
-        if (!isSolved) return;
+        if (!isSolved || alreadyClicked) return;
         if (nextRoom == null) return;
 
+        if (calendarHighlight != null) calendarHighlight.SetActive(false);
+        if (calendarNormal != null) calendarNormal.SetActive(true);
+
+        alreadyClicked = true;
         nextRoom.Reveal();
         nextRoom.BeginRoomIntro();
 
-        // Camera look at new room
         ForcePlayerLookAtNextRoom();
     }
 
@@ -226,6 +246,7 @@ public class RoomManager : MonoBehaviour
     private void HandleDialogueFinished()
     {
         dialogueFinished = true;
+        UnsubscribeDialogue();
         TryEnableCalendarGate();
     }
 
@@ -237,11 +258,64 @@ public class RoomManager : MonoBehaviour
         EnableCalendarGate();
     }
 
+    private void SubscribeDialogue()
+    {
+        if (dialogueManager == null) return;
+        dialogueManager.OnDialogueFinished -= HandleDialogueFinished;
+        dialogueManager.OnDialogueFinished += HandleDialogueFinished;
+    }
+
+    private void UnsubscribeDialogue()
+    {
+        if (dialogueManager == null) return;
+        dialogueManager.OnDialogueFinished -= HandleDialogueFinished;
+    }
+
+    private void OnDisable()
+    {
+        UnsubscribeDialogue();
+    }
+
+    private void OnDestroy()
+    {
+        UnsubscribeDialogue();
+    }
+
+    public List<WrongObject> GetUnsolvedWrongObjects(bool mustBeActiveInHierarchy = true)
+    {
+        var result = new List<WrongObject>();
+
+        List<WrongObject> nulls = null;
+
+        foreach (var wo in wrongObjects)
+        {
+            if (wo == null)
+            {
+                nulls ??= new List<WrongObject>();
+                nulls.Add(wo);
+                continue;
+            }
+
+            if (wo.solved) continue;
+            if (mustBeActiveInHierarchy && !wo.gameObject.activeInHierarchy) continue;
+
+            result.Add(wo);
+        }
+
+        if (nulls != null)
+        {
+            foreach (var n in nulls)
+                wrongObjects.Remove(n);
+        }
+
+        return result;
+    }
+
+
 #if UNITY_EDITOR
     private void OnValidate()
     {
         if (Application.isPlaying) return;
-        // Keep counts accurate while editing
         CacheWrongObjects();
     }
 #endif

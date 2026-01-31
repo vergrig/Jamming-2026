@@ -38,18 +38,30 @@ public class SubtitleUI : MonoBehaviour
         dialogueManager.OnSubtitleCleared -= ClearSubtitle;
     }
 
-    private void ShowSubtitle(string line)
+    private void ShowSubtitle(SubtitleLine line)
     {
-        if (subtitleText == null || canvasGroup == null) return;
-
-        // If a line has no subtitle text, just hide
-        if (string.IsNullOrWhiteSpace(line))
+        if (string.IsNullOrWhiteSpace(line.text))
         {
             ClearSubtitle();
             return;
         }
 
-        subtitleText.text = line;
+        string speakerName = "";       
+        if (line.speaker != null)
+        {
+            speakerName = line.speaker.displayName;
+        }
+        string color = "#FFFFFF";     
+        if (line.speaker != null)
+        {
+            color = line.speaker.nameColorHex;
+        }
+
+        if (!string.IsNullOrEmpty(speakerName))
+            subtitleText.text = $"<color={color}>{speakerName}:</color> {line.text}";
+        else
+            subtitleText.text = line.text;
+
         StartFadeTo(1f, fadeIn);
     }
 
@@ -76,7 +88,7 @@ public class SubtitleUI : MonoBehaviour
         {
             t += Time.deltaTime;
             float u = Mathf.Clamp01(t / duration);
-            u = u * u * (3f - 2f * u); // smoothstep
+            u = u * u * (3f - 2f * u); 
             canvasGroup.alpha = Mathf.Lerp(start, target, u);
             yield return null;
         }

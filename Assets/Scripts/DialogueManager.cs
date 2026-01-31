@@ -7,8 +7,8 @@ public class DialogueManager : MonoBehaviour
     [SerializeField] private AudioSource voiceSource;
     [SerializeField] private float defaultGapBetweenLines = 0.1f;
 
-    public event Action<string> OnSubtitleLineStarted;
     public event Action OnSubtitleCleared;
+    public event Action<SubtitleLine> OnSubtitleLineStarted;
 
     public event Action OnDialogueFinished;
 
@@ -27,7 +27,7 @@ public class DialogueManager : MonoBehaviour
     {
         if (sequence == null || sequence.lines == null || sequence.lines.Length == 0)
         {
-            // No dialogue means "finished" immediately
+            // just in case?
             OnDialogueFinished?.Invoke();
             return;
         }
@@ -50,8 +50,7 @@ public class DialogueManager : MonoBehaviour
         {
             if (line == null || line.clip == null) continue;
 
-            // Tell UI to show subtitle
-            OnSubtitleLineStarted?.Invoke(line.subtitle);
+            OnSubtitleLineStarted?.Invoke(new SubtitleLine(line.speaker, line.subtitle));
 
             voiceSource.clip = line.clip;
             voiceSource.Play();
@@ -59,7 +58,6 @@ public class DialogueManager : MonoBehaviour
             while (voiceSource.isPlaying)
                 yield return null;
 
-            // Clear subtitle after line ends (or you can keep it until next line)
             OnSubtitleCleared?.Invoke();
 
             float gap = defaultGapBetweenLines + Mathf.Max(0f, line.extraDelay);

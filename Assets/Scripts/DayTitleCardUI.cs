@@ -31,10 +31,8 @@ public class DayTitleCardUI : MonoBehaviour
         if (text != null)
             text.text = $"Day {dayNumber}";
 
-        // Fade in
         yield return Fade(0f, 1f, fadeIn);
 
-        // Hold
         float t = 0f;
         while (t < hold)
         {
@@ -42,7 +40,6 @@ public class DayTitleCardUI : MonoBehaviour
             yield return null;
         }
 
-        // Fade out
         yield return Fade(1f, 0f, fadeOut);
 
         routine = null;
@@ -60,7 +57,6 @@ public class DayTitleCardUI : MonoBehaviour
             t += Time.deltaTime;
             float u = Mathf.Clamp01(t / duration);
 
-            // SmoothStep easing
             u = u * u * (3f - 2f * u);
 
             canvasGroup.alpha = Mathf.Lerp(from, to, u);

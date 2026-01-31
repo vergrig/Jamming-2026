@@ -22,7 +22,6 @@ public class WrongObject : MonoBehaviour
             return;
         }
 
-        // Ensure interaction marks it solved
         interactable.onInteract.AddListener(OnInteracted);
     }
 

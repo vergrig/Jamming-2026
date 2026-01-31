@@ -62,7 +62,7 @@ public class MusicManager : MonoBehaviour
         {
             t += Time.deltaTime;
             float u = Mathf.Clamp01(t / seconds);
-            u = u * u * (3f - 2f * u); // smoothstep
+            u = u * u * (3f - 2f * u);
             musicSource.volume = Mathf.Lerp(start, target, u);
             yield return null;
         }

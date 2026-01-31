@@ -15,10 +15,13 @@ MonoBehaviour:
   lines:
   - clip: {fileID: 8300000, guid: aa1c46d72a540bd42b94a5936ec7d0a8, type: 3}
     subtitle: Soundcheck one.
+    speaker: {fileID: 11400000, guid: deb935843e0fc2d44b3bb99c292121d3, type: 2}
     extraDelay: 1
   - clip: {fileID: 8300000, guid: d584373713c2670429862bef5bb35f05, type: 3}
     subtitle: Soundcheck two!
+    speaker: {fileID: 11400000, guid: deb935843e0fc2d44b3bb99c292121d3, type: 2}
     extraDelay: 1
   - clip: {fileID: 8300000, guid: cf212e636fd6b3143a20af76978df9f3, type: 3}
     subtitle: Soundcheck three...
+    speaker: {fileID: 11400000, guid: deb935843e0fc2d44b3bb99c292121d3, type: 2}
     extraDelay: 1

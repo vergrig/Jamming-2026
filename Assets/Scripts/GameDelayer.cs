@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 
-public class GameBootstrapper : MonoBehaviour
+public class GameDelayer : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private ScreenFader screenFader;

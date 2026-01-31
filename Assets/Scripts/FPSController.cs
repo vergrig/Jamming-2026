@@ -14,7 +14,8 @@ public class FPSController : MonoBehaviour
     [SerializeField] private float gravity = -20f; 
 
     [Header("Look")]
-    [SerializeField] private float mouseSensitivity = 0.04f; 
+    //[SerializeField] private float baseMouseSensitivity = 0.04f;
+    [SerializeField] private float mouseSensitivity = 0.04f;  
     [SerializeField] private float gamepadLookSensitivity = 120f;
     [SerializeField] private float pitchMin = -85f;
     [SerializeField] private float pitchMax = 85f;
@@ -33,6 +34,10 @@ public class FPSController : MonoBehaviour
     [SerializeField] private LayerMask interactMask = ~0;
     [SerializeField] private TextMeshProUGUI interactPromptText;
     [SerializeField] private GameObject interactPromptRoot; 
+
+    [Header("Menu Control")]
+    [SerializeField] private PauseMenuUI pauseMenu;
+    private bool inputEnabled = true;
 
     private bool forceLooking;
     private float forceLookTime;
@@ -70,14 +75,16 @@ public class FPSController : MonoBehaviour
 
     private void Update()
     {
+        if (!inputEnabled) return;
         if (forceLooking)
             HandleForcedLook();
         else
             HandleLook();
             HandleMove();
         
-        HandleCursorToggle();
         HandleInteraction();
+        HandleCursorToggle();
+        
     }
 
     private void HandleLook()
@@ -204,10 +211,8 @@ public class FPSController : MonoBehaviour
         forceLookTime += Time.deltaTime;
         float t = Mathf.Clamp01(forceLookTime / forceLookDuration);
 
-        // SmoothStep easing
         float eased = t * t * (3f - 2f * t);
 
-        // Interpolate from START -> TARGET (not current -> target)
         transform.rotation = Quaternion.Slerp(forceStartYaw, forceTargetYaw, eased);
 
         pitch = Mathf.Lerp(forceStartPitch, forceTargetPitch, eased);
@@ -215,13 +220,12 @@ public class FPSController : MonoBehaviour
 
         if (t >= 1f)
         {
-            // Snap exactly to the target to avoid tiny drift
             transform.rotation = forceTargetYaw;
             pitch = forceTargetPitch;
             cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 
             forceLooking = false;
-            lookInput = Vector2.zero; // optional, but helps “release” feel
+            lookInput = Vector2.zero;
         }
     }
 
@@ -233,28 +237,43 @@ public class FPSController : MonoBehaviour
         forceLookTime = 0f;
         forceLookDuration = Mathf.Max(0.01f, duration);
 
-        // Capture start
         forceStartYaw = transform.rotation;
         forceStartPitch = pitch;
 
-        // Compute target yaw (player body rotates only around Y)
         Vector3 toTarget = (worldPoint - cameraTransform.position).normalized;
         Vector3 flatDir = new Vector3(toTarget.x, 0f, toTarget.z);
 
         if (flatDir.sqrMagnitude < 0.0001f)
-            flatDir = transform.forward; // fallback
+            flatDir = transform.forward;
 
         forceTargetYaw = Quaternion.LookRotation(flatDir, Vector3.up);
 
-        // Compute target pitch (camera up/down)
         Vector3 localDir = transform.InverseTransformDirection(toTarget);
         float targetPitch =
             -Mathf.Atan2(localDir.y, new Vector2(localDir.x, localDir.z).magnitude) * Mathf.Rad2Deg;
 
         forceTargetPitch = Mathf.Clamp(targetPitch, pitchMin, pitchMax);
 
-        // Optional: clear look input so the first post-force frame doesn't apply stale deltas
+        // needed to clear looking
         lookInput = Vector2.zero;
     }
 
+    public void SetInputEnabled(bool enabled)
+    {
+        inputEnabled = enabled;
+        lookInput = Vector2.zero;
+        moveInput = Vector2.zero;
+    }
+
+    public void SetMouseSensitivity(float value)
+    {
+        mouseSensitivity = value;// * baseMouseSensitivity;
+    }
+
+    private void OnCancel(InputValue value)
+    {
+        Debug.Log("Pause menu toggle input received.");
+        if (value.isPressed)
+            pauseMenu.TogglePause();
+    }
 }
