@@ -486,7 +486,7 @@ MonoBehaviour:
   calendarNormal: {fileID: 1293469868734062159}
   calendarHighlight: {fileID: 7062690870191711729}
   nextRoomLookTarget: {fileID: 0}
-  lookDuration: 3
+  lookDuration: 2
 --- !u!1 &4292086647652425945
 GameObject:
   m_ObjectHideFlags: 0

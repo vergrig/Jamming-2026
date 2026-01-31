@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 551a34a5e5d8b8f498c899b9ba8721d9, type: 3}
+  m_Name: SoundCheck
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueSequence
+  lines:
+  - clip: {fileID: 8300000, guid: aa1c46d72a540bd42b94a5936ec7d0a8, type: 3}
+    subtitle: Soundcheck one.
+    extraDelay: 1
+  - clip: {fileID: 8300000, guid: d584373713c2670429862bef5bb35f05, type: 3}
+    subtitle: Soundcheck two!
+    extraDelay: 1
+  - clip: {fileID: 8300000, guid: cf212e636fd6b3143a20af76978df9f3, type: 3}
+    subtitle: Soundcheck three...
+    extraDelay: 1

@@ -43,20 +43,68 @@ public class RoomManager : MonoBehaviour
     [SerializeField] private Transform nextRoomLookTarget;
     [SerializeField] private float lookDuration = 0.8f;
 
+    [Header("Day Number")]
+    [SerializeField] private int dayNumber = 1;
+    [SerializeField] private DayTitleCardUI dayTitleUI;
+
+    [Header("Dialogue")]
+    [SerializeField] private DialogueSequence dialogueSequence;
+    [SerializeField] private DialogueManager dialogueManager;
+
+    [Header("Music")]
+    [SerializeField] private MusicManager musicManager;
+    [SerializeField] private AudioClip musicSequence;
+    [SerializeField] private float fadeInSeconds = 1f;
+    
+
+    private bool tasksSolved;
+    private bool dialogueFinished;
+
     private void Awake()
     {
         // Cache wrong objects for counting (include inactive so authoring is flexible)
         CacheWrongObjects();
+
+        if (dayNumber == 1) {
+            dayTitleUI?.ShowDay(dayNumber);
+        }
     }
 
     private void Start()
     {
-        // Hide in play mode unless it's the starting room
-        SetRevealed(startRevealed, openWall: startRevealed);
+        if (startRevealed)
+        {
+            Reveal();
+            musicManager.Play(musicSequence, fadeInSeconds);
+        }
+        else 
+        {
+            SetRevealed(startRevealed, openWall: startRevealed);
+        }
         
         if (calendarHighlight != null) calendarHighlight.SetActive(false);
         if (calendarNormal != null) calendarNormal.SetActive(true);
         if (calendarInteractable != null) calendarInteractable.enabled = false;
+    }
+
+    public void BeginRoomIntro()
+    {
+        // Show Day title card
+        dayTitleUI?.ShowDay(dayNumber);
+
+        // Start dialogue
+        if (dialogueManager != null)
+        {
+            dialogueManager.OnDialogueFinished -= HandleDialogueFinished;
+            dialogueManager.OnDialogueFinished += HandleDialogueFinished;
+            dialogueManager.Play(dialogueSequence);
+        }
+        else
+        {
+            dialogueFinished = true;
+        }
+
+        TryEnableCalendarGate();
     }
 
     private void CacheWrongObjects()
@@ -90,13 +138,14 @@ public class RoomManager : MonoBehaviour
         if (solvedWrongObjects >= totalWrongObjects)
         {
             isSolved = true;
+            tasksSolved = true;
             onRoomSolved?.Invoke();
+            TryEnableCalendarGate();
 
             //if (autoRevealNextOnSolved && nextRoom != null)
                 //nextRoom.Reveal();
                 // Debug.Log($"Room '{name}' solved! Revealing next room '{nextRoom.name}'.");
 
-            EnableCalendarGate();
         }
     }
 
@@ -104,6 +153,24 @@ public class RoomManager : MonoBehaviour
     public void Reveal()
     {
         SetRevealed(true, openWall: true);
+
+        tasksSolved = false;
+        dialogueFinished = false;
+
+        /*if (dialogueManager != null)
+        {   
+            Debug.Log($"Starting dialogue for room '{name}'.");
+            // some weird lifehack I found online prevent audio bugs
+            dialogueManager.OnDialogueFinished -= HandleDialogueFinished;
+            dialogueManager.OnDialogueFinished += HandleDialogueFinished;
+            dialogueManager.Play(dialogueSequence);
+        }
+        else
+        {
+            dialogueFinished = true;
+        }
+
+        TryEnableCalendarGate();*/
     }
 
     public void Hide()
@@ -140,6 +207,7 @@ public class RoomManager : MonoBehaviour
         if (nextRoom == null) return;
 
         nextRoom.Reveal();
+        nextRoom.BeginRoomIntro();
 
         // Camera look at new room
         ForcePlayerLookAtNextRoom();
@@ -153,6 +221,20 @@ public class RoomManager : MonoBehaviour
         if (player == null) return;
 
         player.ForceLookAt(nextRoomLookTarget.position, lookDuration);
+    }
+
+    private void HandleDialogueFinished()
+    {
+        dialogueFinished = true;
+        TryEnableCalendarGate();
+    }
+
+    private void TryEnableCalendarGate()
+    {
+        if (!isSolved) return;
+        if (!dialogueFinished) return;
+
+        EnableCalendarGate();
     }
 
 #if UNITY_EDITOR

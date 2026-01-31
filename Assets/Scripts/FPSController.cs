@@ -37,18 +37,16 @@ public class FPSController : MonoBehaviour
     private bool forceLooking;
     private float forceLookTime;
     private float forceLookDuration;
+
     private Vector3 forceLookTarget;
+    private Quaternion forceStartYaw;
+    private Quaternion forceTargetYaw;
+
+    private float forceStartPitch;
+    private float forceTargetPitch;
 
     private Interactable currentInteractable;
     private bool interactPressed;
-
-    public void ForceLookAt(Vector3 worldPoint, float duration)
-    {
-        forceLooking = true;
-        forceLookTime = 0f;
-        forceLookDuration = Mathf.Max(0.01f, duration);
-        forceLookTarget = worldPoint;
-    }
 
     private void Awake()
     {
@@ -76,8 +74,8 @@ public class FPSController : MonoBehaviour
             HandleForcedLook();
         else
             HandleLook();
-
-        HandleMove();
+            HandleMove();
+        
         HandleCursorToggle();
         HandleInteraction();
     }
@@ -206,29 +204,57 @@ public class FPSController : MonoBehaviour
         forceLookTime += Time.deltaTime;
         float t = Mathf.Clamp01(forceLookTime / forceLookDuration);
 
-        // Smooth step-ish easing
+        // SmoothStep easing
         float eased = t * t * (3f - 2f * t);
 
-        Vector3 toTarget = (forceLookTarget - cameraTransform.position).normalized;
+        // Interpolate from START -> TARGET (not current -> target)
+        transform.rotation = Quaternion.Slerp(forceStartYaw, forceTargetYaw, eased);
 
-        // Desired yaw (rotate player body)
-        Vector3 flatDir = new Vector3(toTarget.x, 0f, toTarget.z);
-        if (flatDir.sqrMagnitude > 0.0001f)
-        {
-            Quaternion desiredYaw = Quaternion.LookRotation(flatDir, Vector3.up);
-            transform.rotation = Quaternion.Slerp(transform.rotation, desiredYaw, eased);
-        }
-
-        // Desired pitch (rotate camera local)
-        // Compute pitch from direction in player space
-        Vector3 localDir = transform.InverseTransformDirection(toTarget);
-        float desiredPitch = -Mathf.Atan2(localDir.y, new Vector2(localDir.x, localDir.z).magnitude) * Mathf.Rad2Deg;
-        desiredPitch = Mathf.Clamp(desiredPitch, pitchMin, pitchMax);
-
-        pitch = Mathf.Lerp(pitch, desiredPitch, eased);
+        pitch = Mathf.Lerp(forceStartPitch, forceTargetPitch, eased);
         cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 
         if (t >= 1f)
+        {
+            // Snap exactly to the target to avoid tiny drift
+            transform.rotation = forceTargetYaw;
+            pitch = forceTargetPitch;
+            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
             forceLooking = false;
+            lookInput = Vector2.zero; // optional, but helps “release” feel
+        }
     }
+
+    public void ForceLookAt(Vector3 worldPoint, float duration)
+    {
+        if (cameraTransform == null) return;
+
+        forceLooking = true;
+        forceLookTime = 0f;
+        forceLookDuration = Mathf.Max(0.01f, duration);
+
+        // Capture start
+        forceStartYaw = transform.rotation;
+        forceStartPitch = pitch;
+
+        // Compute target yaw (player body rotates only around Y)
+        Vector3 toTarget = (worldPoint - cameraTransform.position).normalized;
+        Vector3 flatDir = new Vector3(toTarget.x, 0f, toTarget.z);
+
+        if (flatDir.sqrMagnitude < 0.0001f)
+            flatDir = transform.forward; // fallback
+
+        forceTargetYaw = Quaternion.LookRotation(flatDir, Vector3.up);
+
+        // Compute target pitch (camera up/down)
+        Vector3 localDir = transform.InverseTransformDirection(toTarget);
+        float targetPitch =
+            -Mathf.Atan2(localDir.y, new Vector2(localDir.x, localDir.z).magnitude) * Mathf.Rad2Deg;
+
+        forceTargetPitch = Mathf.Clamp(targetPitch, pitchMin, pitchMax);
+
+        // Optional: clear look input so the first post-force frame doesn't apply stale deltas
+        lookInput = Vector2.zero;
+    }
+
 }
